@@ -13,6 +13,7 @@ extends RefCounted
 
 const CORNER_SEGS := 8
 const STRAIGHT_SEGS := 6
+const STADIUM_GLB_PATH := "res://assets/models/emirates_stadium.glb"
 
 var sections: Array = [] # Array of Dictionaries: {name, outward_dir, stand_mesh, stand_mat, roof_mesh, roof_mat, alpha, roof_alpha}
 var led_material: StandardMaterial3D = null
@@ -171,6 +172,26 @@ func build(
 	omit_south: bool = false
 ) -> void:
 	sections.clear()
+
+	if ResourceLoader.exists(STADIUM_GLB_PATH):
+		var stad_res := load(STADIUM_GLB_PATH)
+		if stad_res is PackedScene:
+			var stad_inst := (stad_res as PackedScene).instantiate() as Node3D
+			stad_inst.name = "EmiratesStadiumGLB"
+			# Raw GLB footprint is ~217.7 (X) x 76.5 (Y) x 256.5 (Z).
+			# Fit cleanly around pitch perimeter while keeping match pitch unobstructed.
+			var target_w := (pitch_hx + setback_x) * 3.1
+			var target_l := (pitch_hz + setback_z) * 3.1
+			var sx := target_w / 217.72
+			var sz := target_l / 256.54
+			var s_fit := maxf(sx, sz)
+			stad_inst.scale = Vector3(s_fit, s_fit, s_fit)
+			# Align stadium slightly below pitch plane so pitch lines never z-fight
+			stad_inst.position = Vector3(0.0, -0.35 * scale_s, 0.0)
+			root3d.add_child(stad_inst)
+			# Keep sleek corner floodlights & night atmosphere
+			_build_corner_floodlights(root3d, pitch_hx + setback_x, pitch_hz + setback_z, corner_r, scale_s, omit_south)
+			return
 
 	# Inner stand front wall perimeter (pulled back generously from pitch lines)
 	var inner_hx := pitch_hx + setback_x
