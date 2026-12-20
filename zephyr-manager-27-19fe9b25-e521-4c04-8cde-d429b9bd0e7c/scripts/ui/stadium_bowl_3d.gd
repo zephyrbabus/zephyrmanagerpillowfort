@@ -187,7 +187,7 @@ func build(
 			var s_fit := maxf(sx, sz)
 			stad_inst.scale = Vector3(s_fit, s_fit, s_fit)
 			# Align stadium slightly below pitch plane so pitch lines never z-fight
-			stad_inst.position = Vector3(0.0, -0.35 * scale_s, 0.0)
+			stad_inst.position = Vector3(0.0, -0.9 * scale_s, 0.0)
 			root3d.add_child(stad_inst)
 			# Keep sleek corner floodlights & night atmosphere
 			_build_corner_floodlights(root3d, pitch_hx + setback_x, pitch_hz + setback_z, corner_r, scale_s, omit_south)
