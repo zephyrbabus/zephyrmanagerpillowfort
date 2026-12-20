@@ -15,7 +15,8 @@ var cam_preset: int = 0 # 0=Yayın, 1=Taktik, 2=Kale Arkası, 3=Drone
 var _vp_container: SubViewportContainer
 var _vp: SubViewport
 var _cam3d: Camera3D
-var _ball3d: MeshInstance3D
+var _ball3d: Node3D
+const BALL_GLB_PATH := "res://assets/models/ball.glb"
 var _ball_shadow: MeshInstance3D
 var _net_left: MeshInstance3D
 var _net_right: MeshInstance3D
@@ -147,20 +148,31 @@ func _build_3d() -> void:
 		root3d.add_child(a_rig["root"])
 		_away_rigs.append(a_rig)
 
-	# Match Ball + Ground Shadow
-	_ball3d = MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.44
-	sph.height = 0.88
-	sph.radial_segments = 14
-	sph.rings = 10
-	_ball3d.mesh = sph
-	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = Color.WHITE
-	bmat.emission_enabled = true
-	bmat.emission = Color(0.30, 0.88, 1.0)
-	bmat.emission_energy_multiplier = 0.35
-	_ball3d.material_override = bmat
+	# Match Ball + Ground Shadow (uses real ball.glb when present)
+	if ResourceLoader.exists(BALL_GLB_PATH):
+		var ball_res := load(BALL_GLB_PATH)
+		if ball_res is PackedScene:
+			var ball_root := Node3D.new()
+			var ball_model := (ball_res as PackedScene).instantiate() as Node3D
+			# Raw ball.glb diameter is 111.845 units -> scale to 0.88m diameter
+			ball_model.scale = Vector3(0.0079, 0.0079, 0.0079)
+			ball_root.add_child(ball_model)
+			_ball3d = ball_root
+	if _ball3d == null:
+		var fallback_ball := MeshInstance3D.new()
+		var sph := SphereMesh.new()
+		sph.radius = 0.44
+		sph.height = 0.88
+		sph.radial_segments = 14
+		sph.rings = 10
+		fallback_ball.mesh = sph
+		var bmat := StandardMaterial3D.new()
+		bmat.albedo_color = Color.WHITE
+		bmat.emission_enabled = true
+		bmat.emission = Color(0.30, 0.88, 1.0)
+		bmat.emission_energy_multiplier = 0.35
+		fallback_ball.material_override = bmat
+		_ball3d = fallback_ball
 	root3d.add_child(_ball3d)
 
 	_ball_shadow = MeshInstance3D.new()
