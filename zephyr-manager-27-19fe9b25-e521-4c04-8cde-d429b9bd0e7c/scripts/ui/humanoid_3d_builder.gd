@@ -16,6 +16,46 @@ static var _shared_boot_mesh: BoxMesh
 static var _shared_shadow_mesh: CylinderMesh
 static var _shared_shadow_mat: StandardMaterial3D
 
+const PLAYER_GLB_PATH := "res://assets/models/player.glb"
+static var _player_glb_scene: PackedScene = null
+static var _player_glb_checked := false
+
+
+static func _get_player_glb() -> PackedScene:
+	if not _player_glb_checked:
+		_player_glb_checked = true
+		if ResourceLoader.exists(PLAYER_GLB_PATH):
+			var res := load(PLAYER_GLB_PATH)
+			if res is PackedScene:
+				_player_glb_scene = res
+	return _player_glb_scene
+
+
+static func _find_anim_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node
+	for c in node.get_children():
+		var found := _find_anim_player(c)
+		if found != null:
+			return found
+	return null
+
+
+static func _apply_glb_kit(node: Node, mat_jersey: StandardMaterial3D, mat_shorts: StandardMaterial3D, mat_sock: StandardMaterial3D) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		var nm := mi.name.to_lower()
+		if nm.find("shirt") != -1:
+			mi.material_override = mat_jersey
+		elif nm.find("short") != -1:
+			mi.material_override = mat_shorts
+		elif nm.find("sock") != -1:
+			mi.material_override = mat_sock
+	for c in node.get_children():
+		_apply_glb_kit(c, mat_jersey, mat_shorts, mat_sock)
+
+
+
 
 static func _ensure_shared_meshes() -> void:
 	if _shared_head_mesh != null:
@@ -108,6 +148,50 @@ static func build_footballer(
 	var mat_hair := _make_mat(hair_col, 0.85, 0.0)
 	var mat_boot := _make_mat(Color("#111827") if not is_gk else Color("#f8fafc"), 0.45, 0.0)
 	var mat_hand := _make_mat(Color("#fef08a") if is_gk else skin_col, 0.55, 0.25 if is_gk else 0.0)
+
+	var player_scene := _get_player_glb()
+	if player_scene != null:
+		var model := player_scene.instantiate() as Node3D
+		# Mixamo GLB is in centimeters (~180 units tall); scale to match ~2.0m field player height
+		model.scale = Vector3(0.011, 0.011, 0.011)
+		body_pivot.add_child(model)
+		_apply_glb_kit(model, mat_jersey, mat_shorts, mat_sock)
+
+		var num_lbl_glb := Label3D.new()
+		num_lbl_glb.text = str(shirt_num)
+		num_lbl_glb.font_size = 54
+		num_lbl_glb.pixel_size = 0.0055
+		num_lbl_glb.outline_size = 8
+		num_lbl_glb.outline_modulate = Color(0.02, 0.05, 0.10, 0.95)
+		num_lbl_glb.modulate = Color.WHITE
+		num_lbl_glb.position = Vector3(0.0, 1.38, -0.22)
+		num_lbl_glb.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+		body_pivot.add_child(num_lbl_glb)
+
+		var ap := _find_anim_player(model)
+		var anim_name := ""
+		if ap != null:
+			var list := ap.get_animation_list()
+			if not list.is_empty():
+				anim_name = list[0]
+				var anim := ap.get_animation(anim_name)
+				if anim != null:
+					anim.loop_mode = Animation.LOOP_LINEAR
+				ap.play(anim_name)
+
+		return {
+			"root": root,
+			"body": body_pivot,
+			"is_glb": true,
+			"anim_player": ap,
+			"anim_name": anim_name,
+			"mat_jersey": mat_jersey,
+			"mat_shorts": mat_shorts,
+			"mat_sock": mat_sock,
+			"mat_hand": mat_hand,
+			"num_lbl": num_lbl_glb,
+			"is_gk": is_gk,
+		}
 
 	# Pelvis / Hips root (y = 0.92)
 	var hips := Node3D.new()
@@ -262,6 +346,23 @@ static func update_footballer_kit(rig: Dictionary, jersey_col: Color, shorts_col
 ## Drives smooth running stride, idle breathing, facing yaw, and GK dive animations
 static func animate_footballer(rig: Dictionary, speed: float, phase: float, yaw: float, dive_dir: int, dive_timer: float) -> void:
 	var body: Node3D = rig["body"]
+	if rig.get("is_glb", false):
+		body.rotation.y = yaw
+		var ap: AnimationPlayer = rig.get("anim_player", null)
+		if dive_timer > 0.04 and dive_dir != 0:
+			var k := clampf(dive_timer * 2.2, 0.0, 1.0)
+			body.rotation.z = float(dive_dir) * 1.32 * k
+			body.position.y = 0.55 * k
+			if ap != null:
+				ap.speed_scale = 0.4
+			return
+		body.rotation.z = 0.0
+		var run_b := clampf(speed / 7.5, 0.0, 1.4)
+		body.position.y = absf(cos(phase)) * 0.04 * run_b if run_b > 0.08 else 0.0
+		if ap != null:
+			ap.speed_scale = maxf(0.15, run_b * 1.25) if run_b > 0.08 else 0.12
+		return
+
 	var hips: Node3D = rig["hips"]
 	var torso: Node3D = rig["torso"]
 	var l_arm: Node3D = rig["l_arm"]
