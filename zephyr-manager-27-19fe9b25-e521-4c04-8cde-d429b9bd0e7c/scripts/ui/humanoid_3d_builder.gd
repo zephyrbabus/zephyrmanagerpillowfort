@@ -153,7 +153,7 @@ static func build_footballer(
 	if player_scene != null:
 		var model := player_scene.instantiate() as Node3D
 		# Mixamo GLB is in centimeters (~180 units tall); scale to match ~2.0m field player height
-		model.scale = Vector3(0.011, 0.011, 0.011)
+		model.scale = Vector3(1.25, 1.25, 1.25)
 		body_pivot.add_child(model)
 		_apply_glb_kit(model, mat_jersey, mat_shorts, mat_sock)
 
